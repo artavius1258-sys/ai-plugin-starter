@@ -18,7 +18,11 @@ class ServeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         serve.SHOT_DIR = serve.Path(self.tmp)
+        from ai_plugin_starter import Registry
+        from ai_plugin_starter.control import make_bridge
+
         self.server = HTTPServer(("127.0.0.1", 0), serve.Handler)
+        self.server.bridge = make_bridge(Registry())
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -36,6 +40,32 @@ class ServeTests(unittest.TestCase):
         self.assertEqual(resp.status, 200)
         self.assertIn('id="capture"', body)
         self.assertIn("fetch('/shot'", body)
+
+    def test_control_get_reports_bridge_state(self):
+        with urllib.request.urlopen(self.url("/control")) as resp:
+            self.assertEqual(resp.status, 200)
+            payload = json.loads(resp.read().decode())
+        self.assertTrue(payload["ok"])
+        self.assertIn("paused", payload)
+
+    def test_control_post_without_bridge_is_503(self):
+        self.server.bridge = None
+        req = urllib.request.Request(self.url("/control"),
+                                     data=json.dumps({"action": "screen_size"}).encode(),
+                                     method="POST")
+        try:
+            urllib.request.urlopen(req)
+            self.fail("expected 503")
+        except urllib.error.HTTPError as exc:
+            self.assertEqual(exc.code, 503)
+
+    def test_control_post_bad_json_is_400(self):
+        req = urllib.request.Request(self.url("/control"), data=b"not json", method="POST")
+        try:
+            urllib.request.urlopen(req)
+            self.fail("expected 400")
+        except urllib.error.HTTPError as exc:
+            self.assertEqual(exc.code, 400)
 
     def test_prune_keeps_newest_shots(self):
         for i in range(15):

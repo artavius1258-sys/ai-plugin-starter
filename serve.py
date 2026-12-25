@@ -69,9 +69,64 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             self._send_page()
             return
+        if self.path == "/control":
+            return self._handle_control_status()
         super().do_GET()
 
+    def _json(self, status, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _handle_control(self):
+        """POST /control  {"action": "mouse_click", "arguments": {...}}"""
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            data = json.loads(raw or b"{}")
+        except json.JSONDecodeError:
+            return self._json(400, {"ok": False, "error": "body is not valid JSON"})
+        action = data.get("action")
+        if not isinstance(action, str):
+            return self._json(400, {"ok": False, "error": "missing 'action'"})
+        bridge = getattr(self.server, "bridge", None)
+        if bridge is None:
+            return self._json(503, {"ok": False, "error": "control bridge is not running"})
+        try:
+            queued = bridge.submit(action, data.get("arguments") or {})
+        except Exception as exc:
+            return self._json(400, {"ok": False, "error": str(exc)})
+        return self._json(202, {"ok": True, **queued})
+
+    def _handle_control_status(self):
+        bridge = getattr(self.server, "bridge", None)
+        if bridge is None:
+            return self._json(503, {"ok": False, "error": "control bridge is not running"})
+        return self._json(200, {
+            "ok": True,
+            "paused": bridge.paused,
+            "pending": bridge.pending(),
+            "results": bridge.results()[-10:],
+        })
+
     def do_POST(self):  # noqa: N802 - stdlib naming
+        if self.path == "/control":
+            return self._handle_control()
+        if self.path == "/control/pause":
+            bridge = getattr(self.server, "bridge", None)
+            if bridge:
+                bridge.pause()
+                return self._json(200, {"ok": True, "paused": True})
+            return self._json(503, {"ok": False, "error": "no bridge"})
+        if self.path == "/control/resume":
+            bridge = getattr(self.server, "bridge", None)
+            if bridge:
+                bridge.resume()
+                return self._json(200, {"ok": True, "paused": False})
+            return self._json(503, {"ok": False, "error": "no bridge"})
         if self.path != "/shot":
             self.send_error(404, "unknown endpoint")
             return
@@ -109,7 +164,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 def main() -> int:
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
     socketserver.TCPServer.allow_reuse_address = True
+    from ai_plugin_starter import Registry
+    from ai_plugin_starter.control import make_bridge
+
+    registry = Registry()
+    bridge = make_bridge(registry, log_path=str(SHOT_DIR / "control-audit.jsonl"))
+    bridge.start()
     with socketserver.TCPServer(("127.0.0.1", PORT), Handler) as httpd:
+        httpd.bridge = bridge
         print(f"Serving {SHOT_DIR} on http://127.0.0.1:{PORT}/")
         try:
             httpd.serve_forever()
