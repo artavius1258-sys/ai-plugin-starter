@@ -36,6 +36,20 @@ class ServeTests(unittest.TestCase):
         self.assertIn('id="capture"', body)
         self.assertIn("fetch('/shot'", body)
 
+    def test_prune_keeps_newest_shots(self):
+        for i in range(15):
+            (serve.Path(self.tmp) / f"shot-20260101-0000{i:02d}.png").write_bytes(b"x")
+        removed = serve.prune_shots(self.tmp, keep=10)
+        self.assertEqual(removed, 5)
+        left = sorted(p.name for p in serve.Path(self.tmp).glob("shot-*.png"))
+        self.assertEqual(len(left), 10)
+        self.assertEqual(left[0], "shot-20260101-000005.png")
+        self.assertEqual(left[-1], "shot-20260101-000014.png")
+
+    def test_prune_noop_when_under_limit(self):
+        (serve.Path(self.tmp) / "shot-20260101-000000.png").write_bytes(b"x")
+        self.assertEqual(serve.prune_shots(self.tmp, keep=10), 0)
+
     def test_post_shot_without_pillow_returns_json_error(self):
         req = urllib.request.Request(self.url("/shot"), data=b"", method="POST")
         try:

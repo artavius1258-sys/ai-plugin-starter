@@ -15,6 +15,20 @@ from pathlib import Path
 PORT = 8765
 SHOT_DIR = Path.home() / "Pictures" / "ai-plugin-starter-shots"
 PAGE = Path(__file__).with_name("index.html")
+MAX_SHOTS = 10
+
+
+def prune_shots(directory, keep=MAX_SHOTS):
+    """Delete the oldest shot-*.png files, keeping the newest ``keep``."""
+    shots = sorted(Path(directory).glob("shot-*.png"))
+    removed = 0
+    for old in shots[: max(0, len(shots) - keep)]:
+        try:
+            old.unlink()
+            removed += 1
+        except OSError:
+            pass
+    return removed
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -65,6 +79,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             from ai_plugin_starter.screen import _grab
 
             info = _grab(str(SHOT_DIR))
+            prune_shots(SHOT_DIR)
         except Exception as exc:
             body = json.dumps({"ok": False, "error": str(exc)}).encode()
             self.send_response(500)
