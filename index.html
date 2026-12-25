@@ -70,7 +70,8 @@
 
   function show(info) {
     // cache-bust so a new capture with the same name never shows a stale image
-    shot.src = info.path.split('/').pop().split('\\').pop() + '?t=' + Date.now();
+    const file = info.path.split('/').pop().split('\\').pop();
+    shot.src = file + '?t=' + Date.now();
     shot.hidden = false;
     empty.hidden = true;
     statusEl.textContent = `${info.width}×${info.height} · ${new Date().toLocaleTimeString()}`;
@@ -86,13 +87,16 @@
     if (busy) return;
     busy = true;
     button.disabled = true;
-    statusEl.textContent = 'capturing…';
-    statusEl.classList.remove('error');
+    if (stopAuto) {
+      statusEl.textContent = 'capturing…';
+      statusEl.classList.remove('error');
+    }
     try {
       const res = await fetch('/shot', { method: 'POST', headers: { Accept: 'application/json' } });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
       show(data);
+      statusEl.classList.remove('error');
     } catch (err) {
       statusEl.textContent = 'capture failed: ' + err.message;
       statusEl.classList.add('error');
