@@ -64,8 +64,9 @@
   const statusEl = document.getElementById('status');
   const button = document.getElementById('capture');
   const autoButton = document.getElementById('auto');
-  const AUTO_MS = 1000;
+  const AUTO_MS = 250;
   let timer = null;
+  let busy = false;
 
   function show(info) {
     // cache-bust so a new capture with the same name never shows a stale image
@@ -75,13 +76,15 @@
     statusEl.textContent = `${info.width}×${info.height} · ${new Date().toLocaleTimeString()}`;
   }
 
-  async function capture() {
-    if (timer !== null) {
+  async function capture(stopAuto = true) {
+    if (stopAuto && timer !== null) {
       clearInterval(timer);
       timer = null;
       autoButton.setAttribute('aria-pressed', 'false');
       autoButton.textContent = 'Auto';
     }
+    if (busy) return;
+    busy = true;
     button.disabled = true;
     statusEl.textContent = 'capturing…';
     statusEl.classList.remove('error');
@@ -95,6 +98,7 @@
       statusEl.classList.add('error');
     } finally {
       button.disabled = false;
+      busy = false;
     }
   }
 
@@ -107,10 +111,10 @@
       return;
     }
     autoButton.setAttribute('aria-pressed', 'true');
-    autoButton.textContent = 'Auto: on (1s)';
-    capture();
+    autoButton.textContent = 'Auto: on (0.25s)';
+    capture(false);
     timer = setInterval(() => {
-      if (!document.hidden) capture();
+      if (!document.hidden && !busy) capture(false);
     }, AUTO_MS);
   }
 

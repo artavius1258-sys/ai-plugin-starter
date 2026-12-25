@@ -5,6 +5,7 @@ import tempfile
 import threading
 import unittest
 import urllib.request
+from unittest import mock
 from http.server import HTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -51,14 +52,20 @@ class ServeTests(unittest.TestCase):
         self.assertEqual(serve.prune_shots(self.tmp, keep=10), 0)
 
     def test_post_shot_without_pillow_returns_json_error(self):
+        # force the no-Pillow path regardless of whether Pillow is installed
+        import ai_plugin_starter.screen as screen
+
         req = urllib.request.Request(self.url("/shot"), data=b"", method="POST")
-        try:
-            urllib.request.urlopen(req)
-            self.fail("expected an error status")
-        except urllib.error.HTTPError as exc:
-            self.assertEqual(exc.code, 500)
-            payload = json.loads(exc.read().decode())
-            self.assertFalse(payload["ok"])
+        with mock.patch.dict("sys.modules", {"PIL": None, "PIL.ImageGrab": None}), \
+                mock.patch.object(screen, "_grab", side_effect=screen.ToolError("screenshot: Pillow is required (pip install pillow)")):
+            try:
+                urllib.request.urlopen(req)
+                self.fail("expected an error status")
+            except urllib.error.HTTPError as exc:
+                self.assertEqual(exc.code, 500)
+                payload = json.loads(exc.read().decode())
+                self.assertFalse(payload["ok"])
+                self.assertIn("Pillow", payload["error"])
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
