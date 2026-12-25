@@ -126,6 +126,38 @@ python serve.py          # http://127.0.0.1:8765/
 `POST /shot` with `Accept: text/html` redirects straight to the new PNG, so a
 plain HTML form works too.
 
+## Screen control
+
+Six more tools let a caller drive the mouse and keyboard. They need
+[pyautogui](https://pyautogui.readthedocs.io/):
+
+```bash
+pip install pyautogui
+```
+
+| Tool | Parameters | Does |
+|---|---|---|
+| `screen_size` | — | primary screen size in pixels |
+| `mouse_move` | `x`, `y` | move the pointer |
+| `mouse_click` | `x`, `y`, `button` (left/right/middle), `clicks` | click at a position |
+| `type_text` | `text`, `interval` | type at the current focus |
+| `press_keys` | `keys` (`"enter"`, `"ctrl+c"`) | press a key or chord |
+| `scroll` | `amount`, optional `x`, `y` | scroll the wheel |
+
+```python
+from ai_plugin_starter import Registry, SCREEN_CONTROL_TOOLS
+
+registry = Registry()
+for t in SCREEN_CONTROL_TOOLS:
+    registry.register(t)
+print(registry.dispatch("screen_size", {}))
+registry.dispatch("mouse_click", {"x": 640, "y": 360})
+```
+
+`FAILSAFE` is on: shove the mouse into a screen corner and pyautogui aborts the
+action. These tools move a real cursor and type real keys, so anything wired to
+them should ask before acting.
+
 ## Adding a tool
 
 Subclass `Tool` (or use the `@tool` decorator) and declare typed parameters.
