@@ -1,5 +1,7 @@
 # ai-plugin-starter
 
+[![Tests](https://github.com/artavius1258-sys/ai-plugin-starter/actions/workflows/tests.yml/badge.svg)](https://github.com/artavius1258-sys/ai-plugin-starter/actions/workflows/tests.yml)
+
 Starter repository for building useful AI plugins and integrations.
 
 A small, dependency-free Python toolkit for writing AI plugin "tools" that are
