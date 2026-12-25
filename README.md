@@ -113,8 +113,10 @@ python serve.py          # http://127.0.0.1:8765/
   and returns `{"ok": true, "path": ..., "width": ..., "height": ...}`; the
   page swaps in the new image with a cache-buster so a repeat capture never
   shows a stale frame.
-- **Auto** re-captures every second while the tab is visible; turning it off,
-  or pressing Capture by hand, stops the timer.
+- **Auto** re-captures every 250 ms; turning it off, or pressing Capture by
+  hand, stops the timer. A `busy` guard means a slow capture never stacks up
+  requests, and the status line keeps the last real reading instead of
+  flickering to `capturing…`.
 - After each capture the server prunes the shots folder to the newest 10 PNGs,
   so leaving Auto on does not fill the disk.
 - If Pillow or the display is missing, `/shot` answers `500` with
