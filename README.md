@@ -17,10 +17,17 @@ ai_plugin_starter/
   tool.py          Tool base class, ToolError, schema export
   registry.py      Registry: register, lookup, dispatch, schema list
   builtin.py       example tools (text stats, word count, slugify)
+  screen.py        screenshot tool (one capture to a PNG)
+  live_share.py    LiveShare: timed re-capture + latest.txt pointer
 tests/
   test_tool.py     unit tests
   test_registry.py
   test_builtin.py
+  test_screen.py
+  test_live_share.py
+  test_serve.py    the browser Capture page and /shot endpoint
+serve.py           local web page with a Capture button
+index.html         the page itself
 main.py            runnable demo: dispatch a couple of calls
 ```
 
@@ -45,6 +52,78 @@ print(registry.dispatch("greet", {"name": "Ada"}))
 print(registry.schemas())
 ```
 
+## Screen capture
+
+The screen tools need [Pillow](https://pillow.readthedocs.io/) and a display:
+
+```bash
+pip install pillow
+```
+
+### `screenshot` — one capture
+
+Takes a single shot of every monitor and returns where it went.
+
+```python
+from ai_plugin_starter import Registry, screenshot
+
+registry = Registry()
+registry.register(screenshot)
+print(registry.dispatch("screenshot", {}))
+# {'path': '.../shot-20260101-142011-123456.png', 'width': 1920, 'height': 1080, 'platform': 'Windows'}
+```
+
+Pass `{"directory": "..."}` to choose the folder; otherwise it uses
+`$SCREENSHOT_DIR` or `~/Pictures/ai-plugin-starter-shots`.
+
+### `live_share` — re-capture on a timer
+
+Starts a background thread that re-captures every `interval` seconds (default
+5) and rewrites `latest.txt` in the shots folder to point at the newest PNG,
+so a viewer always knows which file to pick up. Old shots are pruned to
+`max_shots` (default 10).
+
+```python
+from ai_plugin_starter import live_share
+
+print(live_share(directory=None, interval=5.0))   # {'directory': ..., 'interval': 5.0}
+```
+
+Or drive it directly:
+
+```python
+from ai_plugin_starter import LiveShare
+
+share = LiveShare(interval=2.0, max_shots=20)
+share.start()
+...
+share.stop()
+```
+
+## The Capture page
+
+`serve.py` is a tiny local web server that puts a **Capture** button in the
+browser:
+
+```bash
+python serve.py          # http://127.0.0.1:8765/
+```
+
+- **Capture** (or press `c`) POSTs to `/shot`, which takes a fresh screenshot
+  and returns `{"ok": true, "path": ..., "width": ..., "height": ...}`; the
+  page swaps in the new image with a cache-buster so a repeat capture never
+  shows a stale frame.
+- **Auto** re-captures every second while the tab is visible; turning it off,
+  or pressing Capture by hand, stops the timer.
+- After each capture the server prunes the shots folder to the newest 10 PNGs,
+  so leaving Auto on does not fill the disk.
+- If Pillow or the display is missing, `/shot` answers `500` with
+  `{"ok": false, "error": "..."}` and the page shows the message in red
+  instead of failing silently.
+
+`POST /shot` with `Accept: text/html` redirects straight to the new PNG, so a
+plain HTML form works too.
+
 ## Adding a tool
 
 Subclass `Tool` (or use the `@tool` decorator) and declare typed parameters.
@@ -57,3 +136,6 @@ instead of crashing.
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+CI runs the same suite on Python 3.10–3.13 plus a `pytest` job, on every push
+and pull request.
