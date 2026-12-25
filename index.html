@@ -39,6 +39,8 @@
   }
   #empty { padding: 40px 24px; text-align: center; color: #8b94a3; max-width: 40ch; }
   .error { color: #ff9b9b; }
+  button.auto { background: #2a3040; color: #e6e8ee; }
+  button.auto[aria-pressed="true"] { background: #7ee0a8; color: #0b0d12; }
 </style>
 </head>
 <body>
@@ -47,6 +49,7 @@
     <span class="meta" id="status">no capture yet</span>
     <span class="spacer"></span>
     <button id="capture" type="button">Capture</button>
+    <button id="auto" type="button" class="auto" aria-pressed="false">Auto</button>
   </header>
   <main>
     <div id="frame">
@@ -60,6 +63,9 @@
   const empty = document.getElementById('empty');
   const statusEl = document.getElementById('status');
   const button = document.getElementById('capture');
+  const autoButton = document.getElementById('auto');
+  const AUTO_MS = 5000;
+  let timer = null;
 
   function show(info) {
     // cache-bust so a new capture with the same name never shows a stale image
@@ -70,6 +76,12 @@
   }
 
   async function capture() {
+    if (timer !== null) {
+      clearInterval(timer);
+      timer = null;
+      autoButton.setAttribute('aria-pressed', 'false');
+      autoButton.textContent = 'Auto';
+    }
     button.disabled = true;
     statusEl.textContent = 'capturing…';
     statusEl.classList.remove('error');
@@ -86,7 +98,24 @@
     }
   }
 
+  function toggleAuto() {
+    if (timer !== null) {
+      clearInterval(timer);
+      timer = null;
+      autoButton.setAttribute('aria-pressed', 'false');
+      autoButton.textContent = 'Auto';
+      return;
+    }
+    autoButton.setAttribute('aria-pressed', 'true');
+    autoButton.textContent = 'Auto: on';
+    capture();
+    timer = setInterval(() => {
+      if (!document.hidden) capture();
+    }, AUTO_MS);
+  }
+
   button.addEventListener('click', capture);
+  autoButton.addEventListener('click', toggleAuto);
   window.addEventListener('keydown', (e) => {
     if ((e.key === 'c' || e.key === 'C') && !e.metaKey && !e.ctrlKey && !e.altKey) capture();
   });
