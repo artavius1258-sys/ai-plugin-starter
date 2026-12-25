@@ -64,7 +64,7 @@
   const statusEl = document.getElementById('status');
   const button = document.getElementById('capture');
   const autoButton = document.getElementById('auto');
-  const AUTO_MS = 5000;
+  const AUTO_MS = 1000;
   let timer = null;
 
   function show(info) {
@@ -107,7 +107,7 @@
       return;
     }
     autoButton.setAttribute('aria-pressed', 'true');
-    autoButton.textContent = 'Auto: on';
+    autoButton.textContent = 'Auto: on (1s)';
     capture();
     timer = setInterval(() => {
       if (!document.hidden) capture();
