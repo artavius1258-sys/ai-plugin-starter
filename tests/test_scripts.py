@@ -8,6 +8,12 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
 from ai_plugin_starter import Registry, SCREEN_CONTROL_TOOLS  # noqa: E402
 import hotkey_runner  # noqa: E402
+
+try:
+    import PIL  # noqa: F401
+    HAVE_PIL = True
+except ImportError:
+    HAVE_PIL = False
 import screenshot_watch  # noqa: E402
 import watch_fill  # noqa: E402
 
@@ -67,6 +73,7 @@ class ScriptTests(unittest.TestCase):
                                       sleep=lambda s: None)
         self.assertTrue(summary["submitted"])
 
+    @unittest.skipUnless(HAVE_PIL, "Pillow is not installed")
     def test_diff_percent_identical_is_zero(self):
         from PIL import Image
 
@@ -74,6 +81,7 @@ class ScriptTests(unittest.TestCase):
         b = Image.new("RGB", (10, 10), (1, 2, 3))
         self.assertEqual(screenshot_watch.diff_percent(a, b), 0.0)
 
+    @unittest.skipUnless(HAVE_PIL, "Pillow is not installed")
     def test_diff_percent_all_different_is_100(self):
         from PIL import Image
 
@@ -81,6 +89,7 @@ class ScriptTests(unittest.TestCase):
         b = Image.new("RGB", (10, 10), (9, 9, 9))
         self.assertEqual(screenshot_watch.diff_percent(a, b), 100.0)
 
+    @unittest.skipUnless(HAVE_PIL, "Pillow is not installed")
     def test_diff_percent_partial(self):
         from PIL import Image
 
