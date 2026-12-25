@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen share</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #0f1115; color: #e6e8ee;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  header {
+    width: 100%; max-width: 1100px; padding: 20px 24px 0;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .2px; }
+  .spacer { flex: 1 1 auto; }
+  button {
+    font: inherit; font-weight: 600; color: #0b0d12; background: #7ee0a8;
+    border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer;
+  }
+  button:hover { background: #95e9b7; }
+  button:disabled { opacity: .55; cursor: progress; }
+  .meta { font-size: 13px; color: #9aa3b2; }
+  main {
+    width: 100%; max-width: 1100px; padding: 16px 24px 32px;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  #frame {
+    width: 100%; border-radius: 10px; overflow: hidden;
+    background: #171a21; border: 1px solid #262b36;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 320px;
+  }
+  #shot {
+    display: block; max-width: 100%; height: auto;
+  }
+  #empty { padding: 40px 24px; text-align: center; color: #8b94a3; max-width: 40ch; }
+  .error { color: #ff9b9b; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Screen share</h1>
+    <span class="meta" id="status">no capture yet</span>
+    <span class="spacer"></span>
+    <button id="capture" type="button">Capture</button>
+  </header>
+  <main>
+    <div id="frame">
+      <div id="empty">Press <strong>Capture</strong> to take a screenshot of this screen.</div>
+      <img id="shot" alt="Latest screenshot" hidden>
+    </div>
+  </main>
+
+<script>
+  const shot = document.getElementById('shot');
+  const empty = document.getElementById('empty');
+  const statusEl = document.getElementById('status');
+  const button = document.getElementById('capture');
+
+  function show(info) {
+    // cache-bust so a new capture with the same name never shows a stale image
+    shot.src = info.path.split('/').pop().split('\\').pop() + '?t=' + Date.now();
+    shot.hidden = false;
+    empty.hidden = true;
+    statusEl.textContent = `${info.width}×${info.height} · ${new Date().toLocaleTimeString()}`;
+  }
+
+  async function capture() {
+    button.disabled = true;
+    statusEl.textContent = 'capturing…';
+    statusEl.classList.remove('error');
+    try {
+      const res = await fetch('/shot', { method: 'POST', headers: { Accept: 'application/json' } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      show(data);
+    } catch (err) {
+      statusEl.textContent = 'capture failed: ' + err.message;
+      statusEl.classList.add('error');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  button.addEventListener('click', capture);
+  window.addEventListener('keydown', (e) => {
+    if ((e.key === 'c' || e.key === 'C') && !e.metaKey && !e.ctrlKey && !e.altKey) capture();
+  });
+</script>
+</body>
+</html>

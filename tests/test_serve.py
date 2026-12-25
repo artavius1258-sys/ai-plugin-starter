@@ -29,22 +29,12 @@ class ServeTests(unittest.TestCase):
     def url(self, path):
         return f"http://127.0.0.1:{self.port}{path}"
 
-    def test_root_without_shots_is_404(self):
-        with self.assertRaises(urllib.error.HTTPError) as ctx:
-            urllib.request.urlopen(self.url("/"))
-        self.assertEqual(ctx.exception.code, 404)
-
-    def test_root_redirects_to_newest_shot(self):
-        newest = serve.Path(self.tmp) / "shot-20260101-000000.png"
-        newest.write_bytes(b"\x89PNG\r\n\x1a\n")
-        # follow redirects off: check the Location header
-        opener = urllib.request.build_opener(NoRedirect)
-        try:
-            opener.open(self.url("/"))
-            self.fail("expected a redirect")
-        except urllib.error.HTTPError as exc:
-            self.assertEqual(exc.code, 302)
-            self.assertEqual(exc.headers["Location"], "/" + newest.name)
+    def test_root_serves_capture_page(self):
+        with urllib.request.urlopen(self.url("/")) as resp:
+            body = resp.read().decode()
+        self.assertEqual(resp.status, 200)
+        self.assertIn('id="capture"', body)
+        self.assertIn("fetch('/shot'", body)
 
     def test_post_shot_without_pillow_returns_json_error(self):
         req = urllib.request.Request(self.url("/shot"), data=b"", method="POST")

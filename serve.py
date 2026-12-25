@@ -14,6 +14,7 @@ from pathlib import Path
 
 PORT = 8765
 SHOT_DIR = Path.home() / "Pictures" / "ai-plugin-starter-shots"
+PAGE = Path(__file__).with_name("index.html")
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -37,9 +38,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
 
+    def _send_page(self):
+        try:
+            body = PAGE.read_bytes()
+        except OSError:
+            self.send_error(404, "index.html not found")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):  # noqa: N802 - stdlib naming
         if self.path in ("/", "/index.html"):
-            self._redirect_to_newest()
+            self._send_page()
             return
         super().do_GET()
 
