@@ -19,16 +19,27 @@ ai_plugin_starter/
   builtin.py       example tools (text stats, word count, slugify)
   screen.py        screenshot tool (one capture to a PNG)
   live_share.py    LiveShare: timed re-capture + latest.txt pointer
+  screen_control.py  mouse/keyboard tools (pyautogui)
+  control.py       ControlBridge: queue, audit log, pause switch
 tests/
   test_tool.py     unit tests
   test_registry.py
   test_builtin.py
   test_screen.py
   test_live_share.py
+  test_screen_control.py
+  test_control.py  the bridge: queue, audit, pause
+  test_scripts.py  the scripts/ helpers
   test_serve.py    the browser Capture page and /shot endpoint
 serve.py           local web page with a Capture button
 index.html         the page itself
 main.py            runnable demo: dispatch a couple of calls
+scripts/
+  screen_cli.py    run one screen action from the command line
+  hotkey_runner.py run a JSON macro of clicks/keys/waits
+  watch_fill.py    fill a form from a JSON plan
+  screenshot_watch.py  save a shot when the screen changes
+  serve_task.py    install/remove the Windows logon task for serve.py
 ```
 
 ## Quick start
@@ -157,6 +168,34 @@ registry.dispatch("mouse_click", {"x": 640, "y": 360})
 `FAILSAFE` is on: shove the mouse into a screen corner and pyautogui aborts the
 action. These tools move a real cursor and type real keys, so anything wired to
 them should ask before acting.
+
+## Control bridge
+
+`serve.py` also exposes a queue so something else (a script, a shortcut, an
+agent) can ask for a screen action over HTTP. `POST /control` validates the
+action against the same tool schemas, queues it, and a worker thread runs it
+one at a time:
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"action":"mouse_move","arguments":{"x":500,"y":300}}' \
+  http://127.0.0.1:8765/control
+# {"ok": true, "queued": 0, "action": "mouse_move"}
+```
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/control` | `paused`, `pending`, last 10 results |
+| POST | `/control` | queue one action (whitelist: the six screen-control tools) |
+| POST | `/control/pause` | hold the queue without losing it |
+| POST | `/control/resume` | let it continue |
+
+Every action is written to `control-audit.jsonl` in the shots folder before it
+runs and again when it finishes, so there is a record of what was asked for and
+what happened. Unknown actions and bad arguments are rejected with `400` before
+they reach the OS. `ControlBridge` in `ai_plugin_starter/control.py` is the
+piece behind the endpoints, and it can be used directly from Python without the
+server.
 
 ## Adding a tool
 
