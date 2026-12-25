@@ -118,7 +118,7 @@
     autoButton.textContent = 'Auto: on (0.25s)';
     capture(false);
     timer = setInterval(() => {
-      if (!document.hidden && !busy) capture(false);
+      capture(false);
     }, AUTO_MS);
   }
 
