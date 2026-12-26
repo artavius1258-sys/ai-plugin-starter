@@ -65,7 +65,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _is_local(self):
+        """Refuse requests aimed at another host name or sent by another website."""
+        allowed = {f"{name}:{self.server.server_address[1]}"
+                   for name in ("127.0.0.1", "localhost")}
+        origin = self.headers.get("Origin")
+        if self.headers.get("Host") in allowed and (
+                origin is None or origin in {f"http://{host}" for host in allowed}):
+            return True
+        self.send_error(403, "only local requests are allowed")
+        return False
+
     def do_GET(self):  # noqa: N802 - stdlib naming
+        if not self._is_local():
+            return
         if self.path in ("/", "/index.html"):
             self._send_page()
             return
@@ -113,6 +126,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         })
 
     def do_POST(self):  # noqa: N802 - stdlib naming
+        if not self._is_local():
+            return
         if self.path == "/control":
             return self._handle_control()
         if self.path == "/control/pause":
